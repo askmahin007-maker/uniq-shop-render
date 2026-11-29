@@ -13,10 +13,19 @@ app.use(express.static(path.join(__dirname, 'public')));
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
 
 // --- Helpers ---
-async function getTable(t){ const {data} = await supabase.from(t).select('*').order('id',{ascending:false}); return data||[]; }
+// ✅ FIX 3: Error hole crash korbe na, khali [] dibe
+async function getTable(t){ 
+  try{
+    const {data, error} = await supabase.from(t).select('*').order('id',{ascending:false}); 
+    if(error){ console.log('GET TABLE ERROR '+t+':', error.message); return []; }
+    return data||[]; 
+  }catch(e){ return []; }
+}
 async function getSettings(){
-  const {data} = await supabase.from('settings').select('*').eq('id',1).single();
-  return data?.data || {};
+  try{
+    const {data} = await supabase.from('settings').select('*').eq('id',1).single();
+    return data?.data || {};
+  }catch(e){ return {}; }
 }
 async function saveSettings(newData){
   const old = await getSettings();
@@ -79,12 +88,23 @@ app.post('/api/orders', async (req,res)=>{
 });
 
 // --- SHOP: Reviews POST ---
+// ✅ FIX 1 & 2: created_at BAD DILAM + productid/product_id 2 tai pathabo
 app.post('/api/reviews', async (req,res)=>{
   try{
     const b=req.body;
-    const row={ name:b.name, phone:b.phone||'', productId:b.productId||'', product_id:b.productId||'', product:b.product||'', rating:Number(b.rating)||5, text:b.text||b.comment||'', img:b.img||'', created_at:new Date().toISOString() };
+    const pid = String(b.productId || b.productid || b.product_id || '');
+    const row={ 
+      name:b.name||'Customer', 
+      phone:b.phone||'', 
+      productid: pid,
+      product_id: pid, 
+      product:b.product||'', 
+      rating:Number(b.rating)||5, 
+      text:b.text||b.comment||'', 
+      img:b.img||''
+    };
     const {data,error}=await supabase.from('reviews').insert(row).select().single();
-    if(error) return res.json({ok:false,msg:error.message});
+    if(error){ console.log('REVIEW ERROR:', error.message); return res.json({ok:false,msg:error.message}); }
     res.json({ok:true, review:data});
   }catch(e){ res.json({ok:false,msg:e.message}); }
 });
@@ -124,18 +144,27 @@ app.get('/api/track-order', async (req,res)=>{
 
 // --- SHOP: Feedback / Stock Alert ---
 app.post('/api/feedback', async (req,res)=>{
-  const b=req.body;
-  const {data}=await supabase.from('feedbacks').insert({name:b.name||'Guest', text:b.text||'', rating:5}).select().single();
-  res.json({ok:true, feedback:data});
+  try{
+    const b=req.body;
+    const {data,error}=await supabase.from('feedbacks').insert({name:b.name||'Guest', text:b.text||'', rating:5}).select().single();
+    if(error) return res.json({ok:false,msg:error.message});
+    res.json({ok:true, feedback:data});
+  }catch(e){ res.json({ok:false,msg:e.message}); }
 });
 app.post('/api/feedbacks', async (req,res)=>{
-  const {data}=await supabase.from('feedbacks').insert(req.body).select().single();
-  res.json({ok:true, feedback:data});
+  try{
+    const {data,error}=await supabase.from('feedbacks').insert(req.body).select().single();
+    if(error) return res.json({ok:false,msg:error.message});
+    res.json({ok:true, feedback:data});
+  }catch(e){ res.json({ok:false,msg:e.message}); }
 });
 app.post('/api/stock-alert', async (req,res)=>{
-  const b=req.body;
-  const {data}=await supabase.from('stock_alerts').insert({phone:cleanPhone(b.phone), productId:b.productId||'', product:b.product||''}).select().single();
-  res.json({ok:true, alert:data});
+  try{
+    const b=req.body;
+    const {data,error}=await supabase.from('stock_alerts').insert({phone:cleanPhone(b.phone), productId:b.productId||'', product:b.product||''}).select().single();
+    if(error) return res.json({ok:false,msg:error.message});
+    res.json({ok:true, alert:data});
+  }catch(e){ res.json({ok:false,msg:e.message}); }
 });
 
 // --- Generic ---
@@ -165,7 +194,6 @@ app.post('/api/check-admin', async (req,res)=>{
 app.get('/api/admin/orders', async (req,res)=>{ const o=await getTable('orders'); res.json(o.map(mapOrder)); });
 app.get('/api/admin/feedbacks', async (req,res)=> res.json(await getTable('feedbacks')));
 
-// ✅ BUG FIX 1: Age error lukay {ok:true} pathaito. Ekhon error hole ok:false + asol msg pathabe
 app.post('/api/admin/products', async (req,res)=>{
   try{
     const b=req.body;
@@ -178,7 +206,6 @@ app.post('/api/admin/products', async (req,res)=>{
   }catch(e){ console.log('ADMIN PRODUCT ERROR:', e.message); res.json({ok:false,msg:e.message}); }
 });
 
-// ✅ BUG FIX 2: Edit e sob field update hobe - Variant / Image / Badge harabe na!
 app.put('/api/admin/products/:id', async (req,res)=>{
   try{
     const b=req.body; const row={};
@@ -205,7 +232,6 @@ app.put('/api/admin/orders/:id', async (req,res)=>{ await supabase.from('orders'
 app.delete('/api/admin/orders/:id', async (req,res)=>{ await supabase.from('orders').delete().eq('id',req.params.id); res.json({ok:true}); });
 app.delete('/api/admin/feedbacks/:id', async (req,res)=>{ await supabase.from('feedbacks').delete().eq('id',req.params.id); res.json({ok:true}); });
 
-// ✅ BUG FIX 3: Settings e Password + sob kichu thik moto merge hobe
 app.post('/api/admin/settings', async (req,res)=>{
   try{
     const merged = await saveSettings(req.body);
