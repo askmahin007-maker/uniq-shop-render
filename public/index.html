@@ -52,4 +52,3 @@ function openTrack(){document.getElementById('trackModal').classList.remove('hid
 async function doTrack(){let phone=document.getElementById('trackPhone').value,orderId=document.getElementById('trackId').value;try{let r=await fetch('/api/track-order?phone='+encodeURIComponent(phone)+'&orderId='+encodeURIComponent(orderId));let j=await r.json();document.getElementById('trackResult').innerHTML=j.ok?`<div class="bg-green-50 border p-3 rounded-xl"><b>${j.order.orderId}</b> - ${j.order.status}<br>Total: ৳${j.order.total}<br>${j.order.items}</div>`:`<p class="text-red-500 text-sm font-bold">${j.msg}</p>`;}catch(e){document.getElementById('trackResult').innerHTML='<p class="text-red-500 text-sm">Server error</p>';}}
 load();
 </script></body></html>
-
