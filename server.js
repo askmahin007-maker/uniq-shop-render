@@ -13,7 +13,6 @@ app.use(express.static(path.join(__dirname, 'public')));
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
 
 // --- Helpers ---
-// ✅ FIX 3: Error hole crash korbe na, khali [] dibe
 async function getTable(t){ 
   try{
     const {data, error} = await supabase.from(t).select('*').order('id',{ascending:false}); 
@@ -87,11 +86,17 @@ app.post('/api/orders', async (req,res)=>{
   }catch(e){ res.json({ok:false,msg:e.message}); }
 });
 
-// --- SHOP: Reviews POST ---
-// ✅ FIX 1 & 2: created_at BAD DILAM + productid/product_id 2 tai pathabo
+// --- SHOP: Reviews POST - ✅ BLOCK CHECK ADDED ---
 app.post('/api/reviews', async (req,res)=>{
   try{
     const b=req.body;
+    // ✅ BLOCK CHECK - Blocked lok review dite parbe na
+    const s = await getSettings();
+    const blocked = s.blockedPhones || s.blocked || [];
+    const myPhone = cleanPhone(b.phone||'');
+    if(myPhone && blocked.includes(myPhone)) return res.json({ok:false, msg:'Tumi Blocked! Review dite parba na'});
+    if(b.name && blocked.includes(b.name)) return res.json({ok:false, msg:'Tumi Blocked! Review dite parba na'});
+
     const pid = String(b.productId || b.productid || b.product_id || '');
     const row={ 
       name:b.name||'Customer', 
@@ -193,6 +198,37 @@ app.post('/api/check-admin', async (req,res)=>{
 });
 app.get('/api/admin/orders', async (req,res)=>{ const o=await getTable('orders'); res.json(o.map(mapOrder)); });
 app.get('/api/admin/feedbacks', async (req,res)=> res.json(await getTable('feedbacks')));
+
+// ✅ NEW: ADMIN REVIEWS - Dekha + Delete + Block
+app.get('/api/admin/reviews', async (req,res)=>{ res.json(await getTable('reviews')); });
+app.delete('/api/admin/reviews/:id', async (req,res)=>{
+  await supabase.from('reviews').delete().eq('id', req.params.id);
+  res.json({ok:true});
+});
+app.post('/api/admin/block', async (req,res)=>{
+  try{
+    const s = await getSettings();
+    let blocked = s.blockedPhones || s.blocked || [];
+    if(req.body.phone) blocked.push(cleanPhone(req.body.phone));
+    if(req.body.name) blocked.push(req.body.name);
+    blocked = [...new Set(blocked.filter(x=>x))];
+    await saveSettings({ blockedPhones: blocked, blocked: blocked });
+    res.json({ok:true, blocked});
+  }catch(e){ res.json({ok:false,msg:e.message}); }
+});
+app.post('/api/admin/unblock', async (req,res)=>{
+  try{
+    const s = await getSettings();
+    let blocked = s.blockedPhones || s.blocked || [];
+    blocked = blocked.filter(x=> x!==cleanPhone(req.body.phone||'') && x!==req.body.name);
+    await saveSettings({ blockedPhones: blocked, blocked: blocked });
+    res.json({ok:true, blocked});
+  }catch(e){ res.json({ok:false,msg:e.message}); }
+});
+app.get('/api/admin/blocked', async (req,res)=>{
+  const s = await getSettings();
+  res.json(s.blockedPhones || s.blocked || []);
+});
 
 app.post('/api/admin/products', async (req,res)=>{
   try{
