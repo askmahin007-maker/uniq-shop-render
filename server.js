@@ -6,7 +6,7 @@ const { createClient } = require('@supabase/supabase-js');
 
 const app = express();
 app.use(cors());
-app.use(express.json({limit:'10mb'}));
+app.use(express.json({limit:'20mb'}));
 app.use(express.static(__dirname));
 app.use(express.static(path.join(__dirname, 'public')));
 
@@ -21,14 +21,13 @@ async function getSettings(){
 async function saveSettings(newData){
   const old = await getSettings();
   const merged = {...old, ...newData};
-  // === PASSWORD FIX - je kono nam e aslei adminKey te save hobe ===
   if(newData.adminKey) merged.adminKey = newData.adminKey;
   if(newData.adminPass) merged.adminKey = newData.adminPass;
   if(newData.password) merged.adminKey = newData.password;
   if(newData.adminPassword) merged.adminKey = newData.adminPassword;
-  // sob nam e same rakhi jate pore konotai miss na hoy
   if(merged.adminKey){ merged.adminPass = merged.adminKey; merged.password = merged.adminKey; }
-  const {data} = await supabase.from('settings').upsert({id:1, data:merged}).select().single();
+  const {data,error} = await supabase.from('settings').upsert({id:1, data:merged}).select().single();
+  if(error) console.log('SETTINGS SAVE ERROR:', error.message);
   return merged;
 }
 function cleanPhone(p){ let c=String(p||'').replace(/[^0-9]/g,''); return c; }
@@ -48,14 +47,17 @@ app.get('/api/data', async (req,res)=>{
 });
 
 // --- SHOP: Products ---
-app.get('/api/products', async (req,res)=>{ const p=await getTable('products'); res.json(p.map(mapProduct)); });
+app.get('/api/products', async (req,res)=>{ try{ const p=await getTable('products'); res.json(p.map(mapProduct)); }catch(e){ res.json([]); } });
 app.post('/api/products', async (req,res)=>{
-  const b = req.body;
-  const row = { name:b.name, cat:b.cat||'Fashion', price:b.price||0, old:b.old||0, stock:b.stock||0, rating:b.rating||4.8, badge:b.badge||'', emoji:b.emoji||'📦', description:b.desc||b.description||'', images:b.images||[], variants:b.variants||[], loc:b.loc||b.location||'Dhaka', cond:b.cond||b.condition||'New' };
-  let r;
-  if(b.id){ r = await supabase.from('products').update(row).eq('id',b.id).select().single(); }
-  else{ r = await supabase.from('products').insert(row).select().single(); }
-  res.json(r.data||{error:r.error});
+  try{
+    const b = req.body;
+    const row = { name:b.name, cat:b.cat||'Fashion', price:b.price||0, old:b.old||0, stock:b.stock||0, rating:b.rating||4.8, badge:b.badge||'', emoji:b.emoji||'📦', description:b.desc||b.description||'', images:b.images||[], variants:b.variants||[], loc:b.loc||b.location||'Dhaka', cond:b.cond||b.condition||'New' };
+    let r;
+    if(b.id){ r = await supabase.from('products').update(row).eq('id',b.id).select().single(); }
+    else{ r = await supabase.from('products').insert(row).select().single(); }
+    if(r.error) return res.json({ok:false,msg:r.error.message});
+    res.json({ok:true, product:r.data});
+  }catch(e){ res.json({ok:false,msg:e.message}); }
 });
 app.delete('/api/products/:id', async (req,res)=>{ await supabase.from('products').delete().eq('id',req.params.id); res.json({ok:true}); });
 
@@ -141,7 +143,8 @@ app.post('/api/:table', async (req,res)=>{
   const t = req.params.table;
   if(['products','settings','orders','reviews','feedback','feedbacks','signup','login'].includes(t)) return res.status(400).json({error:'use specific'});
   const {data, error} = await supabase.from(t).insert(req.body).select().single();
-  res.json(data||{error});
+  if(error) return res.json({ok:false,msg:error.message});
+  res.json(data||{ok:true});
 });
 app.delete('/api/:table/:id', async (req,res)=>{
   await supabase.from(req.params.table).delete().eq('id',req.params.id);
@@ -155,47 +158,59 @@ app.post('/api/settings', async (req,res)=>{
 // --- ADMIN - FIXED ---
 app.post('/api/check-admin', async (req,res)=>{
   const s = await getSettings();
-  // FIX: sob nam theke password khujbe
   const saved = s.adminKey || s.adminPass || s.password || s.adminPassword || 'admin123';
   const incoming = req.body.key || req.body.adminKey || req.body.adminPass || req.body.password || '';
   res.json({ok: String(incoming).trim() === String(saved).trim()});
 });
 app.get('/api/admin/orders', async (req,res)=>{ const o=await getTable('orders'); res.json(o.map(mapOrder)); });
 app.get('/api/admin/feedbacks', async (req,res)=> res.json(await getTable('feedbacks')));
+
+// ✅ BUG FIX 1: Age error lukay {ok:true} pathaito. Ekhon error hole ok:false + asol msg pathabe
 app.post('/api/admin/products', async (req,res)=>{
-  const b=req.body;
-  const row={name:b.name, cat:b.cat||'Fashion', price:b.price||0, old:b.old||0, stock:b.stock||0, rating:b.rating||4.8, badge:b.badge||'', emoji:b.emoji||'📦', description:b.desc||b.description||'', images:b.images||[], variants:b.variants||[], loc:b.loc||b.location||'Dhaka', cond:b.cond||b.condition||'New'};
-  const {data}=await supabase.from('products').insert(row).select().single();
-  res.json(data||{ok:true});
+  try{
+    const b=req.body;
+    if(!b.name || b.price===undefined || b.price==='') return res.json({ok:false,msg:'Nam + Price dao!'});
+    const row={name:b.name, cat:b.cat||'Fashion', price:Number(b.price)||0, old:Number(b.old)||0, stock:Number(b.stock)||0, rating:Number(b.rating)||4.8, badge:b.badge||'', emoji:b.emoji||'📦', description:b.desc||b.description||'', images:Array.isArray(b.images)?b.images:[], variants:Array.isArray(b.variants)?b.variants:[], loc:b.loc||b.location||'Dhaka', cond:b.cond||b.condition||'New'};
+    const {data,error}=await supabase.from('products').insert(row).select().single();
+    if(error){ console.log('SUPABASE PRODUCT ADD ERROR:', error.message); return res.json({ok:false,msg:error.message}); }
+    if(!data) return res.json({ok:false,msg:'Supabase e save hoy nai - Table check koro'});
+    res.json({ok:true, product:mapProduct(data)});
+  }catch(e){ console.log('ADMIN PRODUCT ERROR:', e.message); res.json({ok:false,msg:e.message}); }
 });
-// FIXED: Product Edit e sob field update hobe - Variant / Image / Badge harabe na!
+
+// ✅ BUG FIX 2: Edit e sob field update hobe - Variant / Image / Badge harabe na!
 app.put('/api/admin/products/:id', async (req,res)=>{
-  const b=req.body; const row={};
-  if(b.name!==undefined) row.name=b.name;
-  if(b.price!==undefined) row.price=b.price;
-  if(b.old!==undefined) row.old=b.old;
-  if(b.stock!==undefined) row.stock=b.stock;
-  if(b.cat!==undefined) row.cat=b.cat;
-  if(b.badge!==undefined) row.badge=b.badge;
-  if(b.emoji!==undefined) row.emoji=b.emoji;
-  if(b.desc!==undefined || b.description!==undefined) row.description=b.desc||b.description;
-  if(b.images!==undefined) row.images=b.images;
-  if(b.variants!==undefined) row.variants=b.variants;
-  if(b.loc!==undefined || b.location!==undefined) row.loc=b.loc||b.location;
-  if(b.cond!==undefined || b.condition!==undefined) row.cond=b.cond||b.condition;
-  if(b.rating!==undefined) row.rating=b.rating;
-  const {data,error}=await supabase.from('products').update(row).eq('id',req.params.id).select().single();
-  if(error) return res.json({ok:false,msg:error.message});
-  res.json({ok:true, data});
+  try{
+    const b=req.body; const row={};
+    if(b.name!==undefined) row.name=b.name;
+    if(b.price!==undefined) row.price=Number(b.price);
+    if(b.old!==undefined) row.old=Number(b.old);
+    if(b.stock!==undefined) row.stock=Number(b.stock);
+    if(b.cat!==undefined) row.cat=b.cat;
+    if(b.badge!==undefined) row.badge=b.badge;
+    if(b.emoji!==undefined) row.emoji=b.emoji;
+    if(b.desc!==undefined || b.description!==undefined) row.description=b.desc||b.description;
+    if(b.images!==undefined) row.images=b.images;
+    if(b.variants!==undefined) row.variants=b.variants;
+    if(b.loc!==undefined || b.location!==undefined) row.loc=b.loc||b.location;
+    if(b.cond!==undefined || b.condition!==undefined) row.cond=b.cond||b.condition;
+    if(b.rating!==undefined) row.rating=b.rating;
+    const {data,error}=await supabase.from('products').update(row).eq('id',req.params.id).select().single();
+    if(error) return res.json({ok:false,msg:error.message});
+    res.json({ok:true, data});
+  }catch(e){ res.json({ok:false,msg:e.message}); }
 });
 app.delete('/api/admin/products/:id', async (req,res)=>{ await supabase.from('products').delete().eq('id',req.params.id); res.json({ok:true}); });
 app.put('/api/admin/orders/:id', async (req,res)=>{ await supabase.from('orders').update({status:req.body.status}).eq('id',req.params.id); res.json({ok:true}); });
 app.delete('/api/admin/orders/:id', async (req,res)=>{ await supabase.from('orders').delete().eq('id',req.params.id); res.json({ok:true}); });
 app.delete('/api/admin/feedbacks/:id', async (req,res)=>{ await supabase.from('feedbacks').delete().eq('id',req.params.id); res.json({ok:true}); });
-// FIXED: Settings e Password + sob kichu thik moto merge hobe
+
+// ✅ BUG FIX 3: Settings e Password + sob kichu thik moto merge hobe
 app.post('/api/admin/settings', async (req,res)=>{
-  const merged = await saveSettings(req.body);
-  res.json({ok:true, data:merged});
+  try{
+    const merged = await saveSettings(req.body);
+    res.json({ok:true, data:merged});
+  }catch(e){ res.json({ok:false,msg:e.message}); }
 });
 
 // --- Website Serve ---
