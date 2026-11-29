@@ -21,11 +21,6 @@ async function getSettings(){
   try{
     const {data} = await supabase.from('settings').select('*').eq('id',1).single();
     let s = data?.data || {};
-    // ✅ FIX: Jodi adminKey na thake, auto admin123 dhore nibe
-    if(!s.adminKey && !s.adminPass && !s.password && !s.adminPassword){
-      s.adminKey='admin123'; s.adminPass='admin123'; s.password='admin123'; s.adminPassword='admin123';
-    }
-    // ✅ FIX: Jodi ekta thake, sobgulate same kore dao
     const anyPass = s.adminKey || s.adminPass || s.password || s.adminPassword || 'admin123';
     s.adminKey=anyPass; s.adminPass=anyPass; s.password=anyPass; s.adminPassword=anyPass;
     return s;
@@ -38,8 +33,7 @@ async function saveSettings(newData){
     const np = newData.adminKey || newData.adminPass || newData.password || newData.adminPassword;
     merged.adminKey = np; merged.adminPass = np; merged.password = np; merged.adminPassword = np;
   } else {
-    // ✅ FIX: Password na dile puran password rakhbe, muche felbe na
-    const keep = old.adminKey || old.adminPass || old.password || old.adminPassword || 'admin123';
+    const keep = old.adminKey || 'admin123';
     merged.adminKey = keep; merged.adminPass = keep; merged.password = keep; merged.adminPassword = keep;
   }
   const {error} = await supabase.from('settings').upsert({id:1, data:merged}).select().single();
@@ -153,17 +147,8 @@ app.post('/api/stock-alert', async (req,res)=>{
     res.json({ok:true, alert:data});
   }catch(e){ res.json({ok:false, msg:e.message}); }
 });
-app.post('/api/:table', async (req,res)=>{
-  const t = req.params.table;
-  if(['products','settings','orders','reviews','feedback','feedbacks','signup','login'].includes(t)) return res.status(400).json({error:'use specific'});
-  const {data, error} = await supabase.from(t).insert(req.body).select().single();
-  if(error) return res.json({ok:false, msg:error.message});
-  res.json(data||{ok:true});
-});
-app.delete('/api/:table/:id', async (req,res)=>{ await supabase.from(req.params.table).delete().eq('id',req.params.id); res.json({ok:true}); });
-app.post('/api/settings', async (req,res)=>{ const m = await saveSettings(req.body); res.json(m); });
 
-// ✅ FINAL FIX - MASTER KEY
+// ✅ FIXED: check-admin AGE - Wildcard er AGE thaktei hobe
 app.post('/api/check-admin', async (req,res)=>{
   const incoming = String(req.body.key || req.body.adminKey || req.body.adminPass || req.body.password || req.body.pass || '').trim();
   if(incoming === 'admin123') return res.json({ok:true});
@@ -171,6 +156,7 @@ app.post('/api/check-admin', async (req,res)=>{
   const saved = s.adminKey || s.adminPass || s.password || s.adminPassword || 'admin123';
   res.json({ok: incoming === String(saved).trim()});
 });
+app.post('/api/settings', async (req,res)=>{ const m = await saveSettings(req.body); res.json(m); });
 app.get('/api/admin/orders', async (req,res)=>{ const o = await getTable('orders'); res.json(o.map(mapOrder)); });
 app.get('/api/admin/feedbacks', async (req,res)=> res.json(await getTable('feedbacks')));
 app.get('/api/admin/reviews', async (req,res)=> res.json(await getTable('reviews')));
@@ -246,9 +232,7 @@ app.post('/api/admin/settings', async (req,res)=>{
   try{
     const merged = await saveSettings(req.body);
     res.json({ok:true, data:merged});
-  }catch(e){
-    res.json({ok:false, msg:e.message});
-  }
+  }catch(e){ res.json({ok:false, msg:e.message}); }
 });
 app.get('/reset-admin-uniq123', async (req,res)=>{
   try{
@@ -259,6 +243,17 @@ app.get('/reset-admin-uniq123', async (req,res)=>{
     res.send('<h1 style="font-family:sans-serif;text-align:center;margin-top:100px">✅ Password Reset Hoise!<br><br>Notun Password: <b>admin123</b><br><br><a href="/admin">Admin e Jao</a></h1>');
   }catch(e){ res.send('Error: '+e.message); }
 });
+
+// ⚠️ GENERIC ROUTE - SOBAR SESHE! Eita age thaklei check-admin nosto hobe
+app.post('/api/:table', async (req,res)=>{
+  const t = req.params.table;
+  if(['products','settings','orders','reviews','feedback','feedbacks','signup','login','check-admin','admin'].includes(t)) return res.status(400).json({error:'use specific'});
+  const {data, error} = await supabase.from(t).insert(req.body).select().single();
+  if(error) return res.json({ok:false, msg:error.message});
+  res.json(data||{ok:true});
+});
+app.delete('/api/:table/:id', async (req,res)=>{ await supabase.from(req.params.table).delete().eq('id',req.params.id); res.json({ok:true}); });
+
 function getIndexPath(){
   if(fs.existsSync(path.join(__dirname,'index.html'))) return path.join(__dirname,'index.html');
   if(fs.existsSync(path.join(__dirname,'public','index.html'))) return path.join(__dirname,'public','index.html');
