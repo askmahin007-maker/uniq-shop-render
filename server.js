@@ -148,10 +148,9 @@ app.post('/api/stock-alert', async (req,res)=>{
   }catch(e){ res.json({ok:false, msg:e.message}); }
 });
 
-// ✅ FIXED: check-admin AGE - Wildcard er AGE thaktei hobe
+// ✅ FIXED: check-admin - NO MASTER KEY, Only Real Password
 app.post('/api/check-admin', async (req,res)=>{
   const incoming = String(req.body.key || req.body.adminKey || req.body.adminPass || req.body.password || req.body.pass || '').trim();
-  if(incoming === 'admin123') return res.json({ok:true});
   const s = await getSettings();
   const saved = s.adminKey || s.adminPass || s.password || s.adminPassword || 'admin123';
   res.json({ok: incoming === String(saved).trim()});
