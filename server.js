@@ -61,7 +61,6 @@ app.delete('/api/products/:id', async (req,res)=>{ await supabase.from('products
 app.get('/api/faqs', async (req,res)=> res.json(await getTable('faqs')));
 app.get('/api/settings', async (req,res)=> res.json(await getSettings()));
 app.get('/api/reviews', async (req,res)=> res.json(await getTable('reviews')));
-
 app.post('/api/orders', async (req,res)=>{
   try{
     const b = req.body;
@@ -72,7 +71,6 @@ app.post('/api/orders', async (req,res)=>{
     res.json({ok:true, order:mapOrder(data)});
   }catch(e){ res.json({ok:false, msg:e.message}); }
 });
-
 app.post('/api/reviews', async (req,res)=>{
   try{
     const b = req.body;
@@ -88,7 +86,6 @@ app.post('/api/reviews', async (req,res)=>{
     res.json({ok:true, review:data});
   }catch(e){ res.json({ok:false, msg:e.message}); }
 });
-
 app.post('/api/signup', async (req,res)=>{
   try{
     const b = req.body;
@@ -240,6 +237,18 @@ app.post('/api/admin/settings', async (req,res)=>{
     res.json({ok:false, msg:e.message});
   }
 });
+
+// ✅ EMERGENCY RESET - Wildcard er AGE thaktei hobe, naile kaj korbe na
+app.get('/reset-admin-uniq123', async (req,res)=>{
+  try{
+    const s = await getSettings();
+    const merged = {...s, adminKey:'admin123', adminPass:'admin123', password:'admin123', adminPassword:'admin123'};
+    const {error} = await supabase.from('settings').upsert({id:1, data:merged}).select().single();
+    if(error) return res.send('Reset Fail: '+error.message);
+    res.send('<h1 style="font-family:sans-serif;text-align:center;margin-top:100px">✅ Password Reset Hoise!<br><br>Notun Password: <b>admin123</b><br><br><a href="/admin">Admin e Jao</a></h1>');
+  }catch(e){ res.send('Error: '+e.message); }
+});
+
 function getIndexPath(){
   if(fs.existsSync(path.join(__dirname,'index.html'))) return path.join(__dirname,'index.html');
   if(fs.existsSync(path.join(__dirname,'public','index.html'))) return path.join(__dirname,'public','index.html');
