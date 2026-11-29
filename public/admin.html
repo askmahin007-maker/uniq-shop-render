@@ -10,16 +10,16 @@ let KEY=localStorage.getItem('uniq_admin_key')||'',PRODUCTS=[],ORDERS=[],FEEDBAC
 const IC={dash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="icon"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>',box:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="icon"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>',cart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="icon"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>',ticket:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="icon"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg>',truck:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="icon"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg>',star:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="icon"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',ban:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="icon"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg>',set:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="icon"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>',search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="icon-sm"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>',trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="icon-sm"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>'};
 function toast(m){let d=document.createElement('div');d.className='toast bg-gray-900 text-white px-4 py-3 rounded-2xl shadow text-sm font-bold';d.textContent=m;document.getElementById('toastWrap').appendChild(d);setTimeout(()=>d.remove(),2500)}
 async function api(url,opt={}){opt.headers={...(opt.headers||{}),'x-admin-key':KEY,'Content-Type':'application/json'};let r=await fetch(url,opt);return r.json()}
-// ✅ FIXED LOGIN - Master Fallback
+// ✅ FIXED LOGIN - No Master Key, Only Real Password
 async function login(){
   let k=document.getElementById('adminKeyInput').value.trim();
   if(!k){toast('Key dao');return}
   try{
     let r=await fetch('/api/check-admin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:k})});
     let j=await r.json();
-    if(!j.ok && k!=='admin123'){toast('Key vul');return}
+    if(!j.ok){toast('Key vul');return}
   }catch(e){
-    if(k!=='admin123'){toast('Key vul');return}
+    toast('Key vul');return
   }
   KEY=k;localStorage.setItem('uniq_admin_key',k);init()
 }
@@ -65,16 +65,16 @@ async function delReview(id){if(!confirm('Ei review delete korba?'))return;await
 async function blockReviewer(phone,name){if(!confirm((name||'Ei lok')+' ke Block korba?'))return;await api('/api/admin/block',{method:'POST',body:JSON.stringify({phone,name})});await refresh();render();toast('Blocked!')}
 async function unblockUser(val){if(!confirm(val+' ke Unblock korba?'))return;await api('/api/admin/unblock',{method:'POST',body:JSON.stringify({phone:val,name:val})});await refresh();render();toast('Unblocked!')}
 async function delFb(id){await api('/api/admin/feedbacks/'+id,{method:'DELETE'});await refresh();render()}
-// ✅ FIXED AUTO-LOGIN - Age Verify Korbe, Vul Hole Login Box Dekhabe
+// ✅ FIXED AUTO-LOGIN - Only Real Password, No Master
 (async ()=>{
   if(!KEY) return;
   try{
     let r=await fetch('/api/check-admin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:KEY})});
     let j=await r.json();
-    if(j.ok || KEY==='admin123') init();
+    if(j.ok) init();
     else localStorage.removeItem('uniq_admin_key');
   }catch(e){
-    if(KEY==='admin123') init();
+    toast('Key vul');return
   }
 })();
 </script></body></html>
